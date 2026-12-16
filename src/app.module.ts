@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
+import { AppsModule } from './apps/apps.module.js';
 
 @Module({
   imports: [
@@ -16,6 +17,7 @@ import { AppService } from './app.service.js';
       synchronize: true,
       extra: { allowPublicKeyRetrieval: true },
     }),
+    AppsModule,
   ],
   controllers: [AppController],
   providers: [AppService],
