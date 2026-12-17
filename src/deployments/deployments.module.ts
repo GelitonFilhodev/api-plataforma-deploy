@@ -7,6 +7,7 @@ import { DEPLOYMENTS_QUEUE, DeploymentsService } from './deployments.service.js'
 import { Deployment } from './entities/deployment.entity.js';
 import { INFRASTRUCTURE_PROVIDER } from './interfaces/infrastructure-provider.interface.js';
 import { MockInfrastructureProvider } from './providers/mock-infrastructure.provider.js';
+import { DeploymentProcessor } from './processors/deployment.processor.js';
 
 @Module({
   imports: [
@@ -17,6 +18,7 @@ import { MockInfrastructureProvider } from './providers/mock-infrastructure.prov
   providers: [
     DeploymentsService,
     MockInfrastructureProvider,
+    DeploymentProcessor,
     {
       provide: INFRASTRUCTURE_PROVIDER,
       useExisting: MockInfrastructureProvider,
