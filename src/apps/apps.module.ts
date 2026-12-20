@@ -8,5 +8,6 @@ import { AppsService } from './apps.service.js';
   imports: [TypeOrmModule.forFeature([App])],
   controllers: [AppsController],
   providers: [AppsService],
+  exports: [AppsService],
 })
 export class AppsModule {}

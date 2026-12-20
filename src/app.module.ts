@@ -3,6 +3,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
 import { AppsModule } from './apps/apps.module.js';
+import { InfrastructureModule } from './infrastructure/infrastructure.module.js';
 
 @Module({
   imports: [
@@ -18,6 +19,7 @@ import { AppsModule } from './apps/apps.module.js';
       extra: { allowPublicKeyRetrieval: true },
     }),
     AppsModule,
+    InfrastructureModule,
   ],
   controllers: [AppController],
   providers: [AppService],
