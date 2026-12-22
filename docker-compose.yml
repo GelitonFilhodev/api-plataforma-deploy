@@ -1,0 +1,176 @@
+# Plataforma de Deploy - Infraestrutura Base
+# Integrante 6 (DevOps/Infra/Observabilidade)
+#
+# Uso (dev local - apenas infra):
+#   docker compose up -d mysql redis traefik prometheus cadvisor grafana
+#
+# Uso (stack completa, quando a API estiver pronta para rodar em container):
+#   docker compose --profile app up -d
+#
+# Antes de subir em produção, copie .env.example para .env e ajuste os valores.
+
+name: plataforma-deploy
+
+services:
+  traefik:
+    image: traefik:v3.3
+    container_name: plataforma-traefik
+    restart: unless-stopped
+    command:
+      - --configFile=/etc/traefik/traefik.yml
+    ports:
+      - "80:80"
+      - "443:443"
+      - "8080:8080" # dashboard (proteger em produção)
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - ./infra/traefik/traefik.yml:/etc/traefik/traefik.yml:ro
+      - ./infra/traefik/dynamic:/etc/traefik/dynamic:ro
+      - traefik_letsencrypt:/letsencrypt
+    networks:
+      - terabits-proxy-net
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.traefik-dashboard.rule=Host(`traefik.localhost`)
+      - traefik.http.routers.traefik-dashboard.entrypoints=web
+      - traefik.http.routers.traefik-dashboard.service=api@internal
+
+  mysql:
+    image: mysql:8.4
+    container_name: plataforma-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-plataforma}
+    ports:
+      - "3307:3306" # 3307 no host para compatibilidade com a config atual da API (dev)
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-p${MYSQL_ROOT_PASSWORD:-root}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    networks:
+      - terabits-proxy-net
+
+  redis:
+    image: redis:7-alpine
+    container_name: plataforma-redis
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - terabits-proxy-net
+
+  cadvisor:
+    image: gcr.io/cadvisor/cadvisor:v0.49.1
+    container_name: plataforma-cadvisor
+    restart: unless-stopped
+    ports:
+      - "8081:8080"
+    volumes:
+      - /:/rootfs:ro
+      - /var/run:/var/run:ro
+      - /sys:/sys:ro
+      - /var/lib/docker/:/var/lib/docker:ro
+      - /dev/disk/:/dev/disk:ro
+    privileged: true
+    devices:
+      - /dev/kmsg
+    networks:
+      - terabits-proxy-net
+
+  prometheus:
+    image: prom/prometheus:v3.2.1
+    container_name: plataforma-prometheus
+    restart: unless-stopped
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=15d
+      - --web.enable-lifecycle
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./infra/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+    depends_on:
+      - cadvisor
+    networks:
+      - terabits-proxy-net
+
+  grafana:
+    image: grafana/grafana:11.5.2
+    container_name: plataforma-grafana
+    restart: unless-stopped
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    ports:
+      - "3001:3000"
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./infra/grafana/provisioning:/etc/grafana/provisioning:ro
+    depends_on:
+      - prometheus
+    networks:
+      - terabits-proxy-net
+
+  # API da plataforma (perfil "app").
+  # NOTA: a API atualmente tem config de DB hardcoded em src/app.module.ts (localhost:3307).
+  # Quando o Integrante 1 externalizar para env vars, este serviço passa a funcionar
+  # diretamente no compose. Até lá, rode a API localmente (npm run start:dev) e use
+  # os serviços de infra acima.
+  api:
+    profiles: ["app"]
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: plataforma-api
+    restart: unless-stopped
+    environment:
+      PORT: 3000
+      DB_HOST: mysql
+      DB_PORT: 3306
+      DB_USERNAME: ${MYSQL_ROOT_PASSWORD:-root}
+      DB_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root}
+      DB_NAME: ${MYSQL_DATABASE:-plataforma}
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+    ports:
+      - "3000:3000"
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - terabits-proxy-net
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.plataforma-api.rule=Host(`api.localhost`)
+      - traefik.http.routers.plataforma-api.entrypoints=web
+      - traefik.http.services.plataforma-api.loadbalancer.server.port=3000
+
+networks:
+  terabits-proxy-net:
+    name: terabits-proxy-net
+    driver: bridge
+
+volumes:
+  mysql_data:
+  redis_data:
+  prometheus_data:
+  grafana_data:
+  traefik_letsencrypt:
