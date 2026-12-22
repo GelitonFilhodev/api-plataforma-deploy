@@ -5,6 +5,7 @@ import { AppService } from './app.service.js';
 import { AppsModule } from './apps/apps.module.js';
 import { BullModule } from '@nestjs/bullmq';
 import { DeploymentsModule } from './deployments/deployments.module.js';
+import {WebhooksModule } from './webhooks/webhooks.module.js';
 
 @Module({
   imports: [
@@ -27,6 +28,7 @@ import { DeploymentsModule } from './deployments/deployments.module.js';
     }),
     AppsModule,
     DeploymentsModule,
+    WebhooksModule,
   ],
   controllers: [AppController],
   providers: [AppService],

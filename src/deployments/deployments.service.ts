@@ -1,5 +1,5 @@
 import { InjectQueue } from '@nestjs/bullmq';
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import type { Queue } from 'bullmq';
 import { Repository } from 'typeorm';
@@ -52,6 +52,66 @@ export class DeploymentsService {
         deploymentId: saved.id,
         appId: app.id,
         skipBuild: false,
+      },
+      {
+        attempts: 1,
+        removeOnComplete: 100,
+        removeOnFail: 200,
+      },
+    );
+
+    return saved;
+  }
+
+  async rollback(appId: number, targetDeploymentId: number): Promise<Deployment> {
+    const app = await this.appsRepo.findOne({ where: { id: appId } });
+    if (!app) {
+      throw new NotFoundException(`Aplicação com ID ${appId} não encontrada.`);
+    }
+
+    const target = await this.deploymentsRepo.findOne({
+      where: { id: targetDeploymentId, appId },
+    });
+    if (!target) {
+      throw new NotFoundException(
+        `Deployment ${targetDeploymentId} não encontrado para a aplicação ${appId}.`,
+      );
+    }
+
+    const isStableStatus =
+      target.status === DeploymentStatus.RUNNING ||
+      target.status === DeploymentStatus.SUPERSEDED;
+
+    if (!isStableStatus) {
+      throw new BadRequestException(
+        `Rollback permitido apenas a partir de deploys estáveis (RUNNING ou SUPERSEDED). Status atual: ${target.status}.`,
+      );
+    }
+
+    if (!target.imageTag) {
+      throw new BadRequestException(
+        `O deployment ${targetDeploymentId} não possui imageTag associada para rollback.`,
+      );
+    }
+
+    const rollbackDeployment = this.deploymentsRepo.create({
+      appId: app.id,
+      commitHash: target.commitHash,
+      imageTag: target.imageTag,
+      status: DeploymentStatus.QUEUED,
+      envSnapshot: { ...target.envSnapshot },
+      buildLogs: `[queue] Rollback enfileirado para ${app.name} a partir do deployment #${target.id} (imagem: ${target.imageTag})\n`,
+      isRollback: true,
+    });
+
+    const saved = await this.deploymentsRepo.save(rollbackDeployment);
+
+    await this.deploymentsQueue.add(
+      'process-deployment',
+      {
+        deploymentId: saved.id,
+        appId: app.id,
+        skipBuild: true,
       },
       {
         attempts: 1,

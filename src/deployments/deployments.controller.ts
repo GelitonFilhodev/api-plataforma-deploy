@@ -28,6 +28,19 @@ export class DeploymentsController {
     return this.deploymentsService.trigger(appId, dto);
   }
 
+  @Post(':deploymentId/rollback')
+  @HttpCode(HttpStatus.ACCEPTED)
+  @ApiOperation({
+    summary: 'Realiza rollback instantâneo reutilizando a imagem e variáveis de um deploy estável anterior',
+  })
+  rollback(
+    @Param('appId', ParseIntPipe) appId: number,
+    @Param('deploymentId', ParseIntPipe) deploymentId: number,
+  ): Promise<Deployment>{
+    return  this.deploymentsService.rollback(appId, deploymentId)
+  }
+
+
   @Get()
   @ApiOperation({ summary: 'Lista o histórico imutável de deploys da aplicação' })
   findAll(@Param('appId', ParseIntPipe) appId: number): Promise<Deployment[]> {
