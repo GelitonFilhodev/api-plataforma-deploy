@@ -5,6 +5,11 @@ export interface InfrastructureConfig {
   network: string;
   /** Cada aplicação fica em `<nome>.<baseDomain>`. */
   baseDomain: string;
+  /**
+   * Entrypoint do Traefik: `web` (HTTP, uso local) ou `websecure` (HTTPS, VPS).
+   * As labels de TLS e do certresolver só entram fora do `web`.
+   */
+  entrypoint: string;
   /** Nome do certresolver configurado no Traefik. */
   certResolver: string;
   memoryMb: number;
@@ -18,12 +23,27 @@ export interface InfrastructureConfig {
   ghcrToken?: string;
 }
 
+/** No entrypoint `web` a rota é só HTTP; nos demais, HTTPS. */
+export function usesTls(config: Pick<InfrastructureConfig, 'entrypoint'>) {
+  return config.entrypoint !== 'web';
+}
+
+/** Endereço público da aplicação. */
+export function appUrl(
+  appName: string,
+  config: Pick<InfrastructureConfig, 'baseDomain' | 'entrypoint'>,
+): string {
+  const scheme = usesTls(config) ? 'https' : 'http';
+  return `${scheme}://${appName}.${config.baseDomain}`;
+}
+
 export function loadInfrastructureConfig(
   env: NodeJS.ProcessEnv = process.env,
 ): InfrastructureConfig {
   return {
     network: env.PROXY_NETWORK || 'terabits-proxy-net',
     baseDomain: env.BASE_DOMAIN || 'localhost',
+    entrypoint: env.TRAEFIK_ENTRYPOINT || 'websecure',
     certResolver: env.TRAEFIK_CERT_RESOLVER || 'letsencrypt',
     memoryMb: positiveNumber(env, 'CONTAINER_MEMORY_MB', 512),
     cpus: positiveNumber(env, 'CONTAINER_CPUS', 0.5),

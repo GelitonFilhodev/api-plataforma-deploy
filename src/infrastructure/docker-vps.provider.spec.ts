@@ -79,11 +79,30 @@ describe('DockerVpsProvider', () => {
     expect(options.Labels).toMatchObject({
       'terabits.app': 'loja',
       'traefik.http.routers.terabits-loja.rule': 'Host(`loja.terabits.dev`)',
+      'traefik.http.routers.terabits-loja.entrypoints': 'websecure',
+      'traefik.http.routers.terabits-loja.tls.certresolver': 'letsencrypt',
       'traefik.http.services.terabits-loja.loadbalancer.server.port': '8080',
     });
     expect(container.start).toHaveBeenCalled();
     expect(result.containerId).toBe('novo');
+    expect(result.logs).toContain('https://loja.terabits.dev');
     expect(result.logs).not.toContain('mysql://');
+  });
+
+  it('cria rota só HTTP, sem labels de TLS, no entrypoint web', async () => {
+    const { provider, docker } = setup({ TRAEFIK_ENTRYPOINT: 'web' });
+
+    const result = await provider.deploy(input);
+
+    const labels: Record<string, string> =
+      docker.createContainer.mock.calls[0][0].Labels;
+    expect(labels['traefik.http.routers.terabits-loja.entrypoints']).toBe(
+      'web',
+    );
+    expect(Object.keys(labels).filter((key) => key.includes('.tls'))).toEqual(
+      [],
+    );
+    expect(result.logs).toContain('http://loja.localhost');
   });
 
   it('usa a imagem local quando ela existe', async () => {

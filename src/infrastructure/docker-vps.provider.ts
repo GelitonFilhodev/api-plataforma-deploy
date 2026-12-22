@@ -11,6 +11,7 @@ import type {
   InfrastructureProvider,
 } from './infrastructure-provider.interface.js';
 import {
+  appUrl,
   INFRASTRUCTURE_CONFIG,
   type InfrastructureConfig,
 } from './infrastructure.config.js';
@@ -87,9 +88,7 @@ export class DockerVpsProvider implements InfrastructureProvider {
       );
     }
 
-    log(
-      `Aplicação no ar em https://${input.appName}.${this.config.baseDomain}`,
-    );
+    log(`Aplicação no ar em ${appUrl(input.appName, this.config)}`);
     return { containerId: container.id, logs: logs.join('\n') };
   }
 
