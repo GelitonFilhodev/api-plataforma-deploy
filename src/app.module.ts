@@ -4,6 +4,7 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
 import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
 import { AppsModule } from './apps/apps.module.js';
+import { EnvVarsModule } from './env-vars/env-vars.module.js';
 
 @Module({
   imports: [
@@ -28,6 +29,8 @@ import { AppsModule } from './apps/apps.module.js';
     }),
 
     AppsModule,
+
+    EnvVarsModule,
   ],
   controllers: [AppController],
   providers: [AppService],
