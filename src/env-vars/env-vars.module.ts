@@ -6,11 +6,13 @@ import { CryptoService } from './crypto.service.js';
 import { EnvVarsService } from './env-vars.service.js';
 import { AppsModule } from '../apps/apps.module.js';
 import { EnvVarsController } from './env-var.controller.js';
+import { AuthModule } from '../auth/auth.module.js';
+import { AuditModule } from '../audit/audit.module.js';
 
 @Module({
   imports: [
     TypeOrmModule.forFeature([EnvVar]),
-    AppsModule,
+    AppsModule, AuthModule, AuditModule
   ],
   controllers: [EnvVarsController],
   providers: [CryptoService, EnvVarsService],

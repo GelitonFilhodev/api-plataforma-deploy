@@ -19,9 +19,10 @@ async function bootstrap() {
   app.enableCors();
 
   const config = new DocumentBuilder()
-    .setTitle('Plataforma de Deploy')
-    .setVersion('1.0')
-    .build();
+  .setTitle('Plataforma de Deploy')
+  .setVersion('1.0')
+  .addBearerAuth()
+  .build();
 
   SwaggerModule.setup(
     'docs',
