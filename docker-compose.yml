@@ -4,10 +4,14 @@
 # Uso (dev local - apenas infra):
 #   docker compose up -d mysql redis traefik prometheus cadvisor grafana
 #
-# Uso (stack completa, quando a API estiver pronta para rodar em container):
-#   docker compose --profile app up -d
+# Uso (stack completa, incluindo a API em container):
+#   docker compose --profile app up -d --build
 #
-# Antes de subir em produção, copie .env.example para .env e ajuste os valores.
+# Antes de subir, copie .env.example para .env e preencha todas as variáveis
+# obrigatórias (DB_*, ENV_ENCRYPTION_KEY, JWT_SECRET, GITHUB_WEBHOOK_SECRET).
+#
+# SElinux (Fedora/Rocky): o acesso a /var/run/docker.sock e aos arquivos
+# montados pode exigir ajuste de contexto/usuário; ver docs/infra.md.
 
 name: plataforma-deploy
 
@@ -128,10 +132,9 @@ services:
       - terabits-proxy-net
 
   # API da plataforma (perfil "app").
-  # NOTA: a API atualmente tem config de DB hardcoded em src/app.module.ts (localhost:3307).
-  # Quando o Integrante 1 externalizar para env vars, este serviço passa a funcionar
-  # diretamente no compose. Até lá, rode a API localmente (npm run start:dev) e use
-  # os serviços de infra acima.
+  # Precisa do socket do Docker para que o DockerVpsProvider gerencie containers
+  # de aplicações. Montado somente leitura aqui; para criar/remover containers,
+  # avaliar um docker-socket-proxy com permissões mínimas em produção.
   api:
     profiles: ["app"]
     build:
@@ -143,11 +146,32 @@ services:
       PORT: 3000
       DB_HOST: mysql
       DB_PORT: 3306
-      DB_USERNAME: ${MYSQL_ROOT_PASSWORD:-root}
+      DB_USERNAME: root
       DB_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root}
       DB_NAME: ${MYSQL_DATABASE:-plataforma}
       REDIS_HOST: redis
       REDIS_PORT: 6379
+      PROXY_NETWORK: ${PROXY_NETWORK:-terabits-proxy-net}
+      BASE_DOMAIN: ${BASE_DOMAIN:-localhost}
+      TRAEFIK_ENTRYPOINT: ${TRAEFIK_ENTRYPOINT:-web}
+      TRAEFIK_CERT_RESOLVER: ${TRAEFIK_CERT_RESOLVER:-letsencrypt}
+      CONTAINER_MEMORY_MB: ${CONTAINER_MEMORY_MB:-512}
+      CONTAINER_CPUS: ${CONTAINER_CPUS:-0.5}
+      DEPLOY_STABLE_MS: ${DEPLOY_STABLE_MS:-5000}
+      DEPLOY_HEALTH_TIMEOUT_MS: ${DEPLOY_HEALTH_TIMEOUT_MS:-60000}
+      ENV_ENCRYPTION_KEY: ${ENV_ENCRYPTION_KEY:?defina ENV_ENCRYPTION_KEY no .env}
+      JWT_SECRET: ${JWT_SECRET:?defina JWT_SECRET no .env}
+      GITHUB_WEBHOOK_SECRET: ${GITHUB_WEBHOOK_SECRET:?defina GITHUB_WEBHOOK_SECRET no .env}
+      GHCR_USERNAME: ${GHCR_USERNAME:-}
+      GHCR_TOKEN: ${GHCR_TOKEN:-}
+      GHCR_ENABLED: ${GHCR_ENABLED:-false}
+      GHCR_PREFIX: ${GHCR_PREFIX:-}
+      USER_SEED_NAME: ${USER_SEED_NAME:-}
+      USER_SEED_EMAIL: ${USER_SEED_EMAIL:-}
+      USER_SEED_PASSWORD: ${USER_SEED_PASSWORD:-}
+      DOCKER_HOST: unix:///var/run/docker.sock
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
     ports:
       - "3000:3000"
     depends_on:
