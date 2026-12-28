@@ -5,6 +5,9 @@ import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
 import { AppsModule } from './apps/apps.module.js';
 import { InfrastructureModule } from './infrastructure/infrastructure.module.js';
+import { BullModule } from '@nestjs/bullmq';
+import { DeploymentsModule } from './deployments/deployments.module.js';
+import { WebhooksModule } from './webhooks/webhooks.module.js';
 import { EnvVarsModule } from './env-vars/env-vars.module.js';
 import { UsersModule } from './users/users.module.js';
 import { AuthModule } from './auth/auth.module.js';
@@ -15,7 +18,12 @@ import { AuditModule } from './audit/audit.module.js';
     ConfigModule.forRoot({
       isGlobal: true,
     }),
-
+    BullModule.forRoot({
+      connection: {
+        host: process.env.REDIS_HOST ?? 'localhost',
+        port: Number(process.env.REDIS_PORT ?? 6379),
+      },
+    }),
     TypeOrmModule.forRootAsync({
       imports: [ConfigModule],
       inject: [ConfigService],
@@ -34,6 +42,8 @@ import { AuditModule } from './audit/audit.module.js';
 
     AppsModule,
     InfrastructureModule,
+    DeploymentsModule,
+    WebhooksModule,
     EnvVarsModule,
     UsersModule,
     AuthModule,
