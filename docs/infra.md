@@ -24,25 +24,30 @@ Pré-requisitos: Docker + Docker Compose plugin.
 
 ```bash
 cp .env.example .env
-# Ajuste valores se necessário
+# Obrigatório: gerar ENV_ENCRYPTION_KEY e JWT_SECRET (32 bytes em Base64)
+python3 -c "import base64, os; print(base64.b64encode(os.urandom(32)).decode())"
+# Ajuste também GITHUB_WEBHOOK_SECRET, DB_* e USER_SEED_*
 
-# Subir apenas a infraestrutura (recomendado no estado atual do projeto)
+# Subir apenas a infraestrutura
 docker compose up -d mysql redis traefik prometheus cadvisor grafana
+
+# Ou subir tudo, incluindo a API em container
+docker compose --profile app up -d --build
 
 # Ver status
 docker compose ps
 ```
 
-A API hoje tem a configuração de banco hardcoded em `src/app.module.ts` (`localhost:3307`, user `root`, senha `root`, db `plataforma`). Por isso, no desenvolvimento atual:
+A API usa `ConfigModule.forRoot()` e exige `DB_HOST`, `DB_PORT`, `DB_USERNAME`, `DB_PASSWORD`, `DB_NAME`, `ENV_ENCRYPTION_KEY` (32 bytes Base64), `JWT_SECRET` (32 bytes Base64) e `GITHUB_WEBHOOK_SECRET`. O serviço `api` do compose já repassa essas variáveis e monta `/var/run/docker.sock` (somente leitura) para o `DockerVpsProvider`.
 
-- rode a **infra** pelo Compose;
-- rode a **API** localmente com `npm run start:dev` (ela conecta no MySQL exposto em `localhost:3307`).
-
-Quando o Integrante 1 externalizar a config para variáveis de ambiente, o serviço `api` do compose (profile `app`) poderá ser usado:
+Para criar o usuário administrador inicial (funciona com a infra no ar):
 
 ```bash
-docker compose --profile app up -d --build
+npm run seed:admin   # ou npm run seed:developer
+# credenciais em USER_SEED_NAME / USER_SEED_EMAIL / USER_SEED_PASSWORD (senha de 15 a 128 caracteres)
 ```
+
+> **Nota SELinux (Fedora/Rocky):** em hosts com SELinux ativo, o Traefik pode não conseguir ler o `.yml` montado nem o `/var/run/docker.sock` (o socket fica `root:docker`, e o container do Traefik roda como usuário não-root). Validar antes de subir em produção — a VPS recomendada é Ubuntu sem SELinux, ou usar um `docker-socket-proxy` com permissões mínimas.
 
 ## Endpoints locais
 
