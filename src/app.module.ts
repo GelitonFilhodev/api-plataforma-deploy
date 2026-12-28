@@ -4,6 +4,7 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
 import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
 import { AppsModule } from './apps/apps.module.js';
+import { InfrastructureModule } from './infrastructure/infrastructure.module.js';
 import { BullModule } from '@nestjs/bullmq';
 import { DeploymentsModule } from './deployments/deployments.module.js';
 import { WebhooksModule } from './webhooks/webhooks.module.js';
@@ -40,6 +41,7 @@ import { AuditModule } from './audit/audit.module.js';
     }),
 
     AppsModule,
+    InfrastructureModule,
     DeploymentsModule,
     WebhooksModule,
     EnvVarsModule,
