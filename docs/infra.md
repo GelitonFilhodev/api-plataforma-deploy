@@ -38,16 +38,17 @@ docker compose --profile app up -d --build
 docker compose ps
 ```
 
-A API usa `ConfigModule.forRoot()` e exige `DB_HOST`, `DB_PORT`, `DB_USERNAME`, `DB_PASSWORD`, `DB_NAME`, `ENV_ENCRYPTION_KEY` (32 bytes Base64), `JWT_SECRET` (32 bytes Base64) e `GITHUB_WEBHOOK_SECRET`. O serviço `api` do compose já repassa essas variáveis e monta `/var/run/docker.sock` (somente leitura) para o `DockerVpsProvider`.
+A API usa `ConfigModule.forRoot()` e exige `DB_HOST`, `DB_PORT`, `DB_USERNAME`, `DB_PASSWORD`, `DB_NAME`, `ENV_ENCRYPTION_KEY` (32 bytes Base64), `JWT_SECRET` (32 bytes Base64) e `GITHUB_WEBHOOK_SECRET`. O serviço `api` do compose já repassa essas variáveis e monta `/var/run/docker.sock` com acesso de escrita para o `DockerVpsProvider` e para o worker (`git clone` + `docker build`, com `git` e `docker-cli` instalados na imagem). Em produção, substituir o socket direto por um `docker-socket-proxy` com permissões mínimas.
 
-Para criar o usuário administrador inicial (funciona com a infra no ar):
+Para criar o usuário administrador inicial com a stack em container:
 
 ```bash
-npm run seed:admin   # ou npm run seed:developer
+docker compose --profile app exec api node dist/users/seed-user.js ADMIN
+# ou, com a API rodando localmente: npm run seed:admin
 # credenciais em USER_SEED_NAME / USER_SEED_EMAIL / USER_SEED_PASSWORD (senha de 15 a 128 caracteres)
 ```
 
-> **Nota SELinux (Fedora/Rocky):** em hosts com SELinux ativo, o Traefik pode não conseguir ler o `.yml` montado nem o `/var/run/docker.sock` (o socket fica `root:docker`, e o container do Traefik roda como usuário não-root). Validar antes de subir em produção — a VPS recomendada é Ubuntu sem SELinux, ou usar um `docker-socket-proxy` com permissões mínimas.
+> **Nota SELinux (Fedora/Rocky):** em hosts com SELinux em modo `Enforcing`, containers com rótulo padrão (`container_t`) recebem `EACCES` ao conectar em `/var/run/docker.sock`, mesmo com `:z`/`:Z` — isso afeta o Traefik (roda como não-root e precisa ler o socket em modo RO) e a API (`DockerVpsProvider` + `docker build`). A VPS recomendada é **Ubuntu sem SELinux**. Se for obrigatório usar Fedora/Rocky, libere `setsebool -P container_connect_any 1` e/ou rode os serviços que acessam o socket com `security_opt: - label=disable` (reduz o isolamento; avalie um `docker-socket-proxy` em produção), além de ajustar o contexto dos arquivos de config montados (`chcon -Rt container_file_t infra/`).
 
 ## Endpoints locais
 

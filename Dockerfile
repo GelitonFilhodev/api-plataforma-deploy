@@ -12,6 +12,8 @@ RUN npm run build
 FROM node:22-alpine AS runner
 WORKDIR /app
 ENV NODE_ENV=production
+# git e docker-cli são usados pelo DeploymentProcessor (clone + build/push da imagem)
+RUN apk add --no-cache git docker-cli
 COPY package*.json ./
 RUN npm ci --omit=dev && npm cache clean --force
 COPY --from=builder /app/dist ./dist
