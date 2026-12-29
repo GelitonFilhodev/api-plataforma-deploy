@@ -1,17 +1,11 @@
 import { http, ApiError } from "@/lib/http";
-import { USE_MOCK, BASE_DOMAIN } from "@/lib/config";
+import { USE_MOCK } from "@/lib/config";
 import { mockApps, delay } from "@/mocks/data";
-import type { App, AppView, AppStatus, CreateAppInput } from "@/types";
+import type { App, AppView, CreateAppInput } from "@/types";
 
-const STATUSES: AppStatus[] = ["RUNNING", "BUILDING", "FAILED", "STOPPED"];
-
-// Provisório: a API ainda não tem status nem domínio.
-function toView(app: App): AppView {
-  return {
-    ...app,
-    status: STATUSES[app.id % STATUSES.length],
-    url: `https://${app.name}.${BASE_DOMAIN}`,
-  };
+// No modo mock não existe runtime de verdade: sem status nem URL fabricados.
+function toMockView(app: App): AppView {
+  return { ...app, status: "STOPPED", url: "" };
 }
 
 let apps: App[] = [...mockApps];
@@ -20,10 +14,9 @@ let nextId = Math.max(0, ...mockApps.map((a) => a.id)) + 1;
 export async function listApps(): Promise<AppView[]> {
   if (USE_MOCK) {
     await delay();
-    return apps.map(toView);
+    return apps.map(toMockView);
   }
-  const data = await http<App[]>("/apps");
-  return data.map(toView);
+  return http<AppView[]>("/apps");
 }
 
 export async function getApp(id: number): Promise<AppView> {
@@ -31,9 +24,9 @@ export async function getApp(id: number): Promise<AppView> {
     await delay();
     const app = apps.find((a) => a.id === id);
     if (!app) throw new ApiError(404, "App não encontrado");
-    return toView(app);
+    return toMockView(app);
   }
-  return toView(await http<App>(`/apps/${id}`));
+  return http<AppView>(`/apps/${id}`);
 }
 
 export async function createApp(input: CreateAppInput): Promise<AppView> {
@@ -51,13 +44,12 @@ export async function createApp(input: CreateAppInput): Promise<AppView> {
       createdAt: new Date().toISOString(),
     };
     apps = [...apps, app];
-    return toView(app);
+    return toMockView(app);
   }
-  const created = await http<App>("/apps", {
+  return http<AppView>("/apps", {
     method: "POST",
     body: JSON.stringify(input),
   });
-  return toView(created);
 }
 
 export async function deleteApp(id: number): Promise<void> {

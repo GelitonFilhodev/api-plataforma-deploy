@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
+import { TypeOrmModule } from '@nestjs/typeorm';
 import Docker from 'dockerode';
-import { AppsModule } from '../apps/apps.module.js';
+import { App } from '../apps/app.entity.js';
 import { DOCKER_CLIENT, DockerVpsProvider } from './docker-vps.provider.js';
 import { INFRASTRUCTURE_PROVIDER } from './infrastructure-provider.interface.js';
 import {
@@ -10,7 +11,7 @@ import {
 import { InfrastructureController } from './infrastructure.controller.js';
 
 @Module({
-  imports: [AppsModule],
+  imports: [TypeOrmModule.forFeature([App])],
   controllers: [InfrastructureController],
   providers: [
     // Usa o socket padrão do sistema ou o DOCKER_HOST, se estiver definido.
@@ -22,6 +23,6 @@ import { InfrastructureController } from './infrastructure.controller.js';
     // Para migrar para K3s, basta trocar a classe aqui.
     { provide: INFRASTRUCTURE_PROVIDER, useClass: DockerVpsProvider },
   ],
-  exports: [INFRASTRUCTURE_PROVIDER],
+  exports: [INFRASTRUCTURE_PROVIDER, INFRASTRUCTURE_CONFIG],
 })
 export class InfrastructureModule {}

@@ -7,9 +7,16 @@ export interface App {
   createdAt: string;
 }
 
-export type AppStatus = "RUNNING" | "BUILDING" | "FAILED" | "STOPPED";
+// Espelha o estado observado pela API (último deployment + container real).
+export type AppStatus =
+  | "QUEUED"
+  | "BUILDING"
+  | "DEPLOYING"
+  | "RUNNING"
+  | "FAILED"
+  | "STOPPED";
 
-// App enriquecido para a UI (status e url ainda não vêm da API)
+// Retornado pela API /apps e /apps/:id: status e url reais do ambiente.
 export interface AppView extends App {
   status: AppStatus;
   url: string;

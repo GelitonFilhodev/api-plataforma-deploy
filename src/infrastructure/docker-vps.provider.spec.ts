@@ -212,6 +212,22 @@ describe('DockerVpsProvider', () => {
     expect(docker.getContainer).toHaveBeenCalledWith('atual');
   });
 
+  it('informa o estado real dos containers (running, stopped ou null)', async () => {
+    const { provider, docker } = setup();
+    expect(await provider.getContainerState('loja')).toBeNull();
+
+    docker.listContainers.mockResolvedValue([
+      { Id: 'antigo', Created: 1, State: 'exited' },
+    ]);
+    expect(await provider.getContainerState('loja')).toBe('stopped');
+
+    docker.listContainers.mockResolvedValue([
+      { Id: 'antigo', Created: 1, State: 'exited' },
+      { Id: 'atual', Created: 2, State: 'running' },
+    ]);
+    expect(await provider.getContainerState('loja')).toBe('running');
+  });
+
   it('responde 404 quando a aplicação não tem container', async () => {
     const { provider } = setup();
     await expect(provider.getLogs('loja', 10)).rejects.toMatchObject({

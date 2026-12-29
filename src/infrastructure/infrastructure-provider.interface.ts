@@ -35,6 +35,11 @@ export interface InfrastructureProvider {
   /** Tira a aplicação do ar, removendo todos os containers dela. */
   stopAndRemove(appName: string): Promise<void>;
 
+  /** Estado real dos containers da aplicação: `null` se nunca foi implantada. */
+  getContainerState(
+    appName: string,
+  ): Promise<'running' | 'stopped' | null>;
+
   /** Últimas `tail` linhas de log. */
   getLogs(appName: string, tail: number): Promise<string[]>;
 

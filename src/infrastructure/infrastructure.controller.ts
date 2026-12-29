@@ -4,14 +4,17 @@ import {
   Get,
   Inject,
   type MessageEvent,
+  NotFoundException,
   Param,
   ParseIntPipe,
   Query,
   Sse,
 } from '@nestjs/common';
 import { ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
+import { InjectRepository } from '@nestjs/typeorm';
 import { map, type Observable } from 'rxjs';
-import { AppsService } from '../apps/apps.service.js';
+import type { Repository } from 'typeorm';
+import { App } from '../apps/app.entity.js';
 import {
   INFRASTRUCTURE_PROVIDER,
   type InfrastructureProvider,
@@ -24,7 +27,8 @@ const MAX_TAIL = 5000;
 @Controller('apps')
 export class InfrastructureController {
   constructor(
-    private readonly apps: AppsService,
+    @InjectRepository(App)
+    private readonly appsRepo: Repository<App>,
     @Inject(INFRASTRUCTURE_PROVIDER)
     private readonly infra: InfrastructureProvider,
   ) {}
@@ -42,7 +46,7 @@ export class InfrastructureController {
     @Query('tail', new DefaultValuePipe(DEFAULT_TAIL), ParseIntPipe)
     tail: number,
   ): Promise<{ lines: string[] }> {
-    const app = await this.apps.findOne(id);
+    const app = await this.findApp(id);
     return { lines: await this.infra.getLogs(app.name, clampTail(tail)) };
   }
 
@@ -61,9 +65,15 @@ export class InfrastructureController {
     @Query('tail', new DefaultValuePipe(DEFAULT_TAIL), ParseIntPipe)
     tail: number,
   ): Promise<Observable<MessageEvent>> {
-    const app = await this.apps.findOne(id);
+    const app = await this.findApp(id);
     const lines = await this.infra.streamLogs(app.name, clampTail(tail));
     return lines.pipe(map((line) => ({ data: line })));
+  }
+
+  private async findApp(id: number): Promise<App> {
+    const app = await this.appsRepo.findOneBy({ id });
+    if (!app) throw new NotFoundException('App não encontrado');
+    return app;
   }
 }
 
