@@ -1,0 +1,42 @@
+services:
+  traefik:
+    image: traefik:v3.6
+    ports: !override ["80:80", "443:443"]
+    labels: !override ["traefik.enable=false"]
+  mysql:
+    ports: !reset []
+  redis:
+    ports: !reset []
+  cadvisor:
+    ports: !reset []
+  prometheus:
+    ports: !override ["127.0.0.1:9090:9090"]
+  grafana:
+    ports: !override ["127.0.0.1:3001:3000"]
+  api:
+    ports: !override ["127.0.0.1:3000:3000"]
+    labels:
+      - traefik.http.routers.plataforma-api.rule=Host(`api.${BASE_DOMAIN}`)
+      - traefik.http.routers.plataforma-api.entrypoints=websecure
+      - traefik.http.routers.plataforma-api.tls.certresolver=letsencrypt
+  web:
+    profiles: ["app"]
+    build:
+      context: ./web
+      args:
+        API_URL: http://api:3000
+    container_name: plataforma-web
+    restart: unless-stopped
+    environment:
+      API_URL: http://api:3000
+      PROMETHEUS_URL: http://prometheus:9090
+    depends_on:
+      - api
+    networks:
+      - terabits-proxy-net
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.plataforma-web.rule=Host(`painel.${BASE_DOMAIN}`)
+      - traefik.http.routers.plataforma-web.entrypoints=websecure
+      - traefik.http.routers.plataforma-web.tls.certresolver=letsencrypt
+      - traefik.http.services.plataforma-web.loadbalancer.server.port=3000
