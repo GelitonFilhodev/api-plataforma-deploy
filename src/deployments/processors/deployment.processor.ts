@@ -14,8 +14,7 @@ import { DeploymentStatus } from '../enums/deployment-status.enum.js';
 import {
     INFRASTRUCTURE_PROVIDER,
     type InfrastructureProvider,
-} from '../interfaces/infrastructure-provider.interface.js';
-import { privateDecrypt } from 'node:crypto';
+} from '../../infrastructure/infrastructure-provider.interface.js';
 
 @Processor(DEPLOYMENTS_QUEUE)
 export class DeploymentProcessor extends WorkerHost {
@@ -128,7 +127,15 @@ async process(job: Job<DeploymentJobPayload>): Promise<void> {
         throw new Error('Nenhuma imageTag definida para realizar o deploy.');
       }
 
-      // Etapa de Deploy via contrato desacoplado InfrastructureProvider
+      // Remove a versão anterior ANTES de subir a nova: evita dois containers
+      // running com a mesma regra Host(...) no Traefik e garante que os logs
+      // e o roteamento apontem sempre para a versão mais recente.
+      await appendLog(
+        `[deploy] Removendo containers anteriores de ${app.name}...`,
+        DeploymentStatus.DEPLOYING,
+      );
+      await this.infraProvider.stopPreviousContainers(app.name, '');
+
       await appendLog(
         `[deploy] Provisionando container com imagem ${deployment.imageTag}...`,
         DeploymentStatus.DEPLOYING,
@@ -150,8 +157,6 @@ async process(job: Job<DeploymentJobPayload>): Promise<void> {
         { appId: app.id, status: DeploymentStatus.RUNNING },
         { status: DeploymentStatus.SUPERSEDED },
       );
-
-      await this.infraProvider.stopPreviousContainers(app.name, deployResult.containerId);
 
       await appendLog(
         `[deploy] Deployment concluído com sucesso! Container ativo: ${deployResult.containerId}`,

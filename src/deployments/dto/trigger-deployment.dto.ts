@@ -14,7 +14,7 @@ export class TriggerDeploymentDto {
   commitHash?: string;
 
   @ApiPropertyOptional({
-    description: 'Snapshot temporário de variáveis enquanto o módulo env-vars não é integrado',
+    description: 'Sobrescritas pontuais de variáveis de ambiente (mescladas sobre as env-vars cadastradas e descriptografadas do app)',
     example: { NODE_ENV: 'production' },
   })
   @IsOptional()

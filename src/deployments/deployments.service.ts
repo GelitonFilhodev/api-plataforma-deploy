@@ -4,6 +4,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import type { Queue } from 'bullmq';
 import { Repository } from 'typeorm';
 import { App } from '../apps/app.entity.js';
+import { EnvVarsService } from '../env-vars/env-vars.service.js';
 import type { TriggerDeploymentDto } from './dto/trigger-deployment.dto.js';
 import { Deployment } from './entities/deployment.entity.js';
 import { DeploymentStatus } from './enums/deployment-status.enum.js';
@@ -25,6 +26,7 @@ export class DeploymentsService {
     private readonly appsRepo: Repository<App>,
     @InjectQueue(DEPLOYMENTS_QUEUE)
     private readonly deploymentsQueue: Queue<DeploymentJobPayload>,
+    private readonly envVarsService: EnvVarsService,
   ) {}
 
   async trigger(appId: number, dto: TriggerDeploymentDto = {}): Promise<Deployment> {
@@ -33,13 +35,18 @@ export class DeploymentsService {
       throw new NotFoundException(`Aplicação com ID ${appId} não encontrada.`);
     }
 
+    // Snapshot com as variáveis do app já descriptografadas; envOverrides temporários
+    // têm precedência para permitir ajustes pontuais sem alterar o cadastro.
+    const decryptedEnv = await this.envVarsService.getDecryptedEnvVars(app.id);
+    const envSnapshot = { ...decryptedEnv, ...dto.envOverrides };
+
     const commitHash = dto.commitHash ?? 'HEAD';
     const deployment = this.deploymentsRepo.create({
       appId: app.id,
       commitHash,
       imageTag: null,
       status: DeploymentStatus.QUEUED,
-      envSnapshot: dto.envOverrides ?? {},
+      envSnapshot,
       buildLogs: `[queue] Deploy enfileirado para ${app.name} (branch: ${app.branch})\n`,
       isRollback: false,
     });
