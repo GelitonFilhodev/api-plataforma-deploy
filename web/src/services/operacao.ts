@@ -6,13 +6,9 @@ import { http, ApiError } from "@/lib/http";
 import { USE_MOCK } from "@/lib/config";
 import type { Deployment, Metrics } from "@/types/deployments";
 
-const mock: Deployment[] = [
-  { id: 2, appId: 1, commitHash: "9f3c2a1", imageTag: "terabits-local/app:9f3c2a1", status: "RUNNING", buildLogs: "[build] Construindo imagem...\n[deploy] Container no ar.", isRollback: false, createdAt: new Date().toISOString() },
-  { id: 1, appId: 1, commitHash: "4ac91be", imageTag: "terabits-local/app:4ac91be", status: "SUPERSEDED", buildLogs: "[build] Construindo imagem...", isRollback: false, createdAt: new Date(Date.now() - 864e5).toISOString() },
-];
-
 export function listDeployments(appId: number): Promise<Deployment[]> {
-  if (USE_MOCK) return Promise.resolve(mock);
+  // No modo mock não há pipeline real, então não inventamos deployments.
+  if (USE_MOCK) return Promise.resolve([]);
   return http<Deployment[]>(`/apps/${appId}/deployments`);
 }
 

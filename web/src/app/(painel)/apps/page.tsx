@@ -109,14 +109,24 @@ export default function AppsPage() {
                     <td className="px-4 py-3 font-mono text-xs">{app.branch}</td>
                     <td className="px-4 py-3">{app.port}</td>
                     <td className="px-4 py-3">
-                      <a
-                        href={app.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="text-blue-600 hover:underline dark:text-blue-400"
-                      >
-                        {app.url.replace("https://", "")}
-                      </a>
+                      {app.url ? (
+                        app.status === "RUNNING" ? (
+                          <a
+                            href={app.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-blue-600 hover:underline dark:text-blue-400"
+                          >
+                            {app.url.replace(/^https?:\/\//, "")}
+                          </a>
+                        ) : (
+                          <span className="text-zinc-500">
+                            {app.url.replace(/^https?:\/\//, "")}
+                          </span>
+                        )
+                      ) : (
+                        <span className="text-zinc-500">—</span>
+                      )}
                     </td>
                     <td className="px-4 py-3 text-zinc-500">
                       {new Date(app.createdAt).toLocaleDateString("pt-BR")}
@@ -126,9 +136,6 @@ export default function AppsPage() {
               </tbody>
             </table>
           </div>
-          <p className="mt-3 text-xs text-zinc-500">
-            O status e o link de acesso ainda são ilustrativos: a API não fornece esses dados.
-          </p>
         </>
       )}
     </div>

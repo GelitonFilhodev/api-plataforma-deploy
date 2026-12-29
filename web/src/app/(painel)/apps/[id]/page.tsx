@@ -24,14 +24,24 @@ export default function AppOverviewPage() {
           <StatusBadge status={app.status} />
         </Item>
         <Item label="Endereço">
-          <a
-            href={app.url}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="text-blue-600 hover:underline dark:text-blue-400"
-          >
-            {app.url.replace("https://", "")}
-          </a>
+          {app.url ? (
+            app.status === "RUNNING" ? (
+              <a
+                href={app.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-blue-600 hover:underline dark:text-blue-400"
+              >
+                {app.url.replace(/^https?:\/\//, "")}
+              </a>
+            ) : (
+              <span className="text-zinc-500">
+                {app.url.replace(/^https?:\/\//, "")}
+              </span>
+            )
+          ) : (
+            <span className="text-zinc-500">—</span>
+          )}
         </Item>
         <Item label="Repositório">
           {repoIsLink ? (
@@ -55,9 +65,6 @@ export default function AppOverviewPage() {
           {new Date(app.createdAt).toLocaleString("pt-BR")}
         </Item>
       </dl>
-      <p className="mt-4 text-xs text-zinc-500">
-        O status e o endereço ainda são ilustrativos: a API não fornece esses dados.
-      </p>
     </>
   );
 }

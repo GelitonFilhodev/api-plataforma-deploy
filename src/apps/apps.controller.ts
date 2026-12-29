@@ -1,4 +1,5 @@
 import { Body, Controller, Delete, Get, Param, ParseIntPipe, Post, UseGuards, UseInterceptors} from '@nestjs/common';
+import type { AppView } from './app-status.enum.js';
 import { AppsService } from './apps.service.js';
 import { CreateAppDto } from './create-app.dto.js';
 import { RolesGuard } from '../auth/guards/roles/roles.guard.js';
@@ -17,17 +18,17 @@ export class AppsController {
   constructor(private service: AppsService) {}
 
   @Post()
-  create(@Body() dto: CreateAppDto) {
+  create(@Body() dto: CreateAppDto): Promise<AppView> {
     return this.service.create(dto);
   }
 
   @Get()
-  findAll() {
+  findAll(): Promise<AppView[]> {
     return this.service.findAll();
   }
 
   @Get(':id')
-  findOne(@Param('id', ParseIntPipe) id: number) {
+  findOne(@Param('id', ParseIntPipe) id: number): Promise<AppView> {
     return this.service.findOne(id);
   }
 

@@ -104,6 +104,16 @@ export class DockerVpsProvider implements InfrastructureProvider {
     await this.removeAll(await this.listContainers(appName));
   }
 
+  async getContainerState(
+    appName: string,
+  ): Promise<'running' | 'stopped' | null> {
+    const containers = await this.listContainers(appName);
+    if (containers.length === 0) return null;
+    return containers.some(({ State }) => State === 'running')
+      ? 'running'
+      : 'stopped';
+  }
+
   async getLogs(appName: string, tail: number): Promise<string[]> {
     return this.readLogs(await this.findCurrentContainer(appName), tail);
   }
