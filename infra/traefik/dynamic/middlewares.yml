@@ -1,0 +1,11 @@
+# Middlewares dinâmicos (Traefik file provider)
+# Adicione aqui middlewares reutilizáveis (rate-limit, headers de segurança, etc.)
+
+http:
+  middlewares:
+    secure-headers:
+      headers:
+        frameDeny: true
+        browserXssFilter: true
+        contentTypeNosniff: true
+        referrerPolicy: no-referrer-when-downgrade

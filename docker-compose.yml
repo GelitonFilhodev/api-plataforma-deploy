@@ -1,0 +1,201 @@
+# Plataforma de Deploy - Infraestrutura Base
+# Integrante 6 (DevOps/Infra/Observabilidade)
+#
+# Uso (dev local - apenas infra):
+#   docker compose up -d mysql redis traefik prometheus cadvisor grafana
+#
+# Uso (stack completa, incluindo a API em container):
+#   docker compose --profile app up -d --build
+#
+# Antes de subir, copie .env.example para .env e preencha todas as variáveis
+# obrigatórias (DB_*, ENV_ENCRYPTION_KEY, JWT_SECRET, GITHUB_WEBHOOK_SECRET).
+#
+# SElinux (Fedora/Rocky): o acesso a /var/run/docker.sock e aos arquivos
+# montados pode exigir ajuste de contexto/usuário; ver docs/infra.md.
+
+name: plataforma-deploy
+
+services:
+  traefik:
+    image: traefik:v3.6
+    container_name: plataforma-traefik
+    restart: unless-stopped
+    command:
+      - --configFile=/etc/traefik/traefik.yml
+    ports:
+      - "80:80"
+      - "443:443"
+      - "8080:8080" # dashboard (proteger em produção)
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - ./infra/traefik/traefik.yml:/etc/traefik/traefik.yml:ro
+      - ./infra/traefik/dynamic:/etc/traefik/dynamic:ro
+      - traefik_letsencrypt:/letsencrypt
+    networks:
+      - terabits-proxy-net
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.traefik-dashboard.rule=Host(`traefik.localhost`)
+      - traefik.http.routers.traefik-dashboard.entrypoints=web
+      - traefik.http.routers.traefik-dashboard.service=api@internal
+
+  mysql:
+    image: mysql:8.4
+    container_name: plataforma-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-plataforma}
+    ports:
+      - "3307:3306" # 3307 no host para compatibilidade com a config atual da API (dev)
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-p${MYSQL_ROOT_PASSWORD:-root}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    networks:
+      - terabits-proxy-net
+
+  redis:
+    image: redis:7-alpine
+    container_name: plataforma-redis
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - terabits-proxy-net
+
+  cadvisor:
+    image: gcr.io/cadvisor/cadvisor:v0.49.1
+    container_name: plataforma-cadvisor
+    restart: unless-stopped
+    ports:
+      - "8081:8080"
+    volumes:
+      - /:/rootfs:ro
+      - /var/run:/var/run:ro
+      - /sys:/sys:ro
+      - /var/lib/docker/:/var/lib/docker:ro
+      - /dev/disk/:/dev/disk:ro
+    privileged: true
+    devices:
+      - /dev/kmsg
+    networks:
+      - terabits-proxy-net
+
+  prometheus:
+    image: prom/prometheus:v3.2.1
+    container_name: plataforma-prometheus
+    restart: unless-stopped
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=15d
+      - --web.enable-lifecycle
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./infra/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+    depends_on:
+      - cadvisor
+    networks:
+      - terabits-proxy-net
+
+  grafana:
+    image: grafana/grafana:11.5.2
+    container_name: plataforma-grafana
+    restart: unless-stopped
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    ports:
+      - "3001:3000"
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./infra/grafana/provisioning:/etc/grafana/provisioning:ro
+    depends_on:
+      - prometheus
+    networks:
+      - terabits-proxy-net
+
+  # API da plataforma (perfil "app").
+  # Precisa de acesso de leitura/escrita ao socket do Docker para que o
+  # DockerVpsProvider crie/remova containers e o worker execute `docker build`.
+  # Em produção, substituir o socket direto por um docker-socket-proxy com
+  # permissões mínimas (vide docs/infra.md).
+  api:
+    profiles: ["app"]
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: plataforma-api
+    restart: unless-stopped
+    environment:
+      PORT: 3000
+      DB_HOST: mysql
+      DB_PORT: 3306
+      DB_USERNAME: root
+      DB_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root}
+      DB_NAME: ${MYSQL_DATABASE:-plataforma}
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      PROXY_NETWORK: ${PROXY_NETWORK:-terabits-proxy-net}
+      BASE_DOMAIN: ${BASE_DOMAIN:-localhost}
+      TRAEFIK_ENTRYPOINT: ${TRAEFIK_ENTRYPOINT:-web}
+      TRAEFIK_CERT_RESOLVER: ${TRAEFIK_CERT_RESOLVER:-letsencrypt}
+      CONTAINER_MEMORY_MB: ${CONTAINER_MEMORY_MB:-512}
+      CONTAINER_CPUS: ${CONTAINER_CPUS:-0.5}
+      DEPLOY_STABLE_MS: ${DEPLOY_STABLE_MS:-5000}
+      DEPLOY_HEALTH_TIMEOUT_MS: ${DEPLOY_HEALTH_TIMEOUT_MS:-60000}
+      ENV_ENCRYPTION_KEY: ${ENV_ENCRYPTION_KEY:?defina ENV_ENCRYPTION_KEY no .env}
+      JWT_SECRET: ${JWT_SECRET:?defina JWT_SECRET no .env}
+      GITHUB_WEBHOOK_SECRET: ${GITHUB_WEBHOOK_SECRET:?defina GITHUB_WEBHOOK_SECRET no .env}
+      GHCR_USERNAME: ${GHCR_USERNAME:-}
+      GHCR_TOKEN: ${GHCR_TOKEN:-}
+      GHCR_ENABLED: ${GHCR_ENABLED:-false}
+      GHCR_PREFIX: ${GHCR_PREFIX:-}
+      USER_SEED_NAME: ${USER_SEED_NAME:-}
+      USER_SEED_EMAIL: ${USER_SEED_EMAIL:-}
+      USER_SEED_PASSWORD: ${USER_SEED_PASSWORD:-}
+      DOCKER_HOST: unix:///var/run/docker.sock
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    ports:
+      - "3000:3000"
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - terabits-proxy-net
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.plataforma-api.rule=Host(`api.localhost`)
+      - traefik.http.routers.plataforma-api.entrypoints=web
+      - traefik.http.services.plataforma-api.loadbalancer.server.port=3000
+
+networks:
+  terabits-proxy-net:
+    name: terabits-proxy-net
+    driver: bridge
+
+volumes:
+  mysql_data:
+  redis_data:
+  prometheus_data:
+  grafana_data:
+  traefik_letsencrypt:

@@ -1,0 +1,25 @@
+# Prometheus - coleta de métricas da plataforma (Integrante 6)
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+scrape_configs:
+  - job_name: prometheus
+    static_configs:
+      - targets: ["prometheus:9090"]
+
+  - job_name: cadvisor
+    static_configs:
+      - targets: ["cadvisor:8080"]
+
+  - job_name: traefik
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["traefik:8080"]
+
+  # A API NestJS pode expor /metrics futuramente (ex.: prom-client / @willsoto/nestjs-prometheus).
+  # Quando disponível, descomente e ajuste o target:
+  # - job_name: plataforma-api
+  #   metrics_path: /metrics
+  #   static_configs:
+  #     - targets: ["api:3000"]
