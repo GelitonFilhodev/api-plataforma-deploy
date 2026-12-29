@@ -145,3 +145,7 @@ Preparar 2–3 repositórios representando stacks da Terabits, cada um com Docke
 - `exemplo-web-nextjs` (Next.js)
 
 Critérios do Dockerfile: build reproduzível, expõe porta configurável (`PORT`), usuário não-root quando possível, imagem final enxuta.
+
+## Deploy automático (CI/CD)
+
+O `.github/workflows/ci-cd.yml` valida PRs/pushes e, no merge em `main`, atualiza a stack na VPS Azure via SSH executando `scripts/deploy-vps.sh`. Configuração de usuário, chave e secrets em `docs/deploy-cicd.md`.
