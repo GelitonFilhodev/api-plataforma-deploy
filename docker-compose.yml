@@ -132,9 +132,10 @@ services:
       - terabits-proxy-net
 
   # API da plataforma (perfil "app").
-  # Precisa do socket do Docker para que o DockerVpsProvider gerencie containers
-  # de aplicações. Montado somente leitura aqui; para criar/remover containers,
-  # avaliar um docker-socket-proxy com permissões mínimas em produção.
+  # Precisa de acesso de leitura/escrita ao socket do Docker para que o
+  # DockerVpsProvider crie/remova containers e o worker execute `docker build`.
+  # Em produção, substituir o socket direto por um docker-socket-proxy com
+  # permissões mínimas (vide docs/infra.md).
   api:
     profiles: ["app"]
     build:
@@ -171,7 +172,7 @@ services:
       USER_SEED_PASSWORD: ${USER_SEED_PASSWORD:-}
       DOCKER_HOST: unix:///var/run/docker.sock
     volumes:
-      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - /var/run/docker.sock:/var/run/docker.sock
     ports:
       - "3000:3000"
     depends_on:
