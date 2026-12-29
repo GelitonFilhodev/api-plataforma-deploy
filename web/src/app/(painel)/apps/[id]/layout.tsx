@@ -12,6 +12,9 @@ import type { AppView } from "@/types";
 const TABS = [
   { href: "", label: "Visão geral" },
   { href: "/envs", label: "Variáveis" },
+  { href: "/deployments", label: "Deployments" },
+  { href: "/live-logs", label: "Logs" },
+  { href: "/metrics", label: "Métricas" },
   { href: "/settings", label: "Configurações" },
 ];
 
